@@ -1,0 +1,56 @@
+# AWS ParallelCluster (v3) example config for GPU + EFA + FSx Lustre + Slurm
+# Edit: cluster_name, key_name, base_os/ami if you prefer a different AMI
+# Replace `your-key-name` and `your-bucket-name` and `your-vpc-subnet-id` with your values
+
+Region: us-east-1
+
+Image:
+  Os: alinux2
+  CustomAmi: ''  # optional: specify if you have a tested AMI with drivers & EFA
+
+HeadNode:
+  InstanceType: c6i.xlarge
+  Os: alinux2
+  Ssh:
+    KeyName: your-key-name
+
+Scheduling:
+  Scheduler: slurm
+  SlurmQueues:
+    - Name: compute
+      ComputeResources:
+        - Name: gpu-compute
+          InstanceType: p4d.24xlarge  # primary instance type (A100 + EFA)
+          MinCount: 0
+          MaxCount: 50
+          Efa: true
+          Spot: true               # set to false to force on-demand
+          SpotBidPercentage: 100   # 0-100: tolerance for spot pricing
+        - Name: gpu-fallback
+          InstanceType: p3dn.24xlarge  # fallback with EFA support
+          MinCount: 0
+          MaxCount: 50
+          Efa: true
+          Spot: true
+      Networking:
+        SubnetId: your-vpc-subnet-id
+  SchedulerSettings:
+    SlurmSettings:
+      SlurmGres: gpu:8
+
+SharedStorage:
+  - Name: sharedfs
+    MountDir: /shared
+    Lustre:
+      StorageCapacity: 1200  # GiB, adjust per workload
+      ImportPath: s3://your-bucket-name/assets
+      DeploymentType: SCRATCH_1  # scratch FSx Lustre linked to S3
+
+Cluster:
+  Name: mpi-gpu-render
+  Vpc:
+    VpcId: ''   # leave empty to auto-create or set your VPC id
+  HeadNodeSubnetId: ''
+  AdditionalIamPolicies:
+    - arn:aws:iam::aws:policy/AmazonS3FullAccess
+    - arn:aws:iam::aws:policy/AmazonFSxFullAccess

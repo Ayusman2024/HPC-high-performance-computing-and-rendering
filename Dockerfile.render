@@ -1,0 +1,21 @@
+# Minimal Dockerfile for a Blender-based GPU renderer with OpenMPI
+# Build with: docker build -t myorg/blender-mpi:latest -f Dockerfile.render .
+FROM nvidia/cuda:11.7.1-runtime-ubuntu22.04
+
+# Install Python and OpenMPI client runtime
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
+    python3 python3-pip wget ca-certificates libgl1 \
+    openmpi-bin libopenmpi-dev && \
+    rm -rf /var/lib/apt/lists/*
+
+# Install Blender (example - headless)
+ARG BLENDER_VERSION=4.0
+RUN wget -q https://download.blender.org/release/Blender${BLENDER_VERSION}/blender-${BLENDER_VERSION}-linux-x64.tar.xz -O /tmp/blender.tar.xz && \
+    tar -xf /tmp/blender.tar.xz -C /opt && \
+    ln -s /opt/blender-${BLENDER_VERSION}-linux-x64/blender /usr/local/bin/blender
+
+# Copy a small launcher script
+COPY run_mpi_blender.sh /usr/local/bin/run_mpi_blender.sh
+RUN chmod +x /usr/local/bin/run_mpi_blender.sh
+
+ENTRYPOINT ["/usr/local/bin/run_mpi_blender.sh"]
